@@ -1,28 +1,29 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { Suspense, useState, useMemo, useEffect } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import sitesData from '@/data/sites.json';
 import itemsData from '@/data/items.json';
-import { RecyclingSite, RecyclingItem, Borough } from '@/types/recycling';
-import ItemSearch from '@/components/ItemSearch';
-import LocationSearch from '@/components/LocationSearch';
-import ItemGuidanceCard from '@/components/ItemGuidanceCard';
+import { CATEGORY_MAP } from '@/data/categories';
+import { RecyclingSite, RecyclingItem, Borough, WasteCategory } from '@/types/recycling';
 import SiteCard from '@/components/SiteCard';
 import ResultsSummaryCard from '@/components/ResultsSummaryCard';
+import LandingHero from '@/components/LandingHero';
 import { calculateDistanceInMiles, getDirectionsUrl } from '@/utils/geo';
-import { NYC_ZIP_MAP, getBoroughFromZip } from '@/utils/zipCodes';
-import { Recycle, MapPin, Database, AlertCircle, RotateCcw, Sparkles, List, Map, Navigation } from 'lucide-react';
-
-const POPULAR_ITEMS = [
-  { id: 'nail-polish', label: 'Nail Polish', icon: '💅' },
-  { id: 'lithium-batteries', label: 'Lithium Batteries', icon: '⚡' },
-  { id: 'computers-laptops', label: 'Old Laptops', icon: '💻' },
-  { id: 'oil-paint', label: 'Paint & Thinner', icon: '🎨' },
-  { id: 'motor-oil', label: 'Motor Oil', icon: '🚗' },
-  { id: 'televisions', label: 'TVs & Screens', icon: '📺' },
-  { id: 'fluorescent-bulbs', label: 'Fluorescent Bulbs', icon: '💡' },
-];
+import { NYC_ZIP_MAP } from '@/utils/zipCodes';
+import {
+  MapPin,
+  Database,
+  AlertCircle,
+  RotateCcw,
+  List,
+  Map as MapIcon,
+  Navigation,
+  BookOpen,
+  ArrowRight,
+} from 'lucide-react';
 
 // Dynamic import for Leaflet map to disable SSR
 const RecyclingMap = dynamic(() => import('@/components/Map'), {
@@ -34,11 +35,22 @@ const RecyclingMap = dynamic(() => import('@/components/Map'), {
   ),
 });
 
-export default function HomePage() {
+function HomePageContent() {
+  const searchParams = useSearchParams();
   const allSites = sitesData as RecyclingSite[];
   const allItems = itemsData as RecyclingItem[];
 
-  const [selectedItem, setSelectedItem] = useState<RecyclingItem | null>(null);
+  const initialItemParam = searchParams.get('item');
+  const initialCategoryParam = searchParams.get('category') as WasteCategory | null;
+
+  const [selectedItem, setSelectedItem] = useState<RecyclingItem | null>(() => {
+    if (!initialItemParam) return null;
+    return allItems.find((i) => i.id === initialItemParam) ?? null;
+  });
+  const [selectedCategory, setSelectedCategory] = useState<WasteCategory | null>(() => {
+    if (!initialCategoryParam || !CATEGORY_MAP[initialCategoryParam]) return null;
+    return initialCategoryParam;
+  });
   const [selectedBorough, setSelectedBorough] = useState<Borough | 'All'>('All');
   const [selectedZip, setSelectedZip] = useState<string | null>(null);
   const [selectedSite, setSelectedSite] = useState<RecyclingSite | null>(null);
@@ -48,7 +60,6 @@ export default function HomePage() {
   const [isLocating, setIsLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
 
-  // Request user geolocation
   const handleRequestLocation = () => {
     if (!navigator.geolocation) {
       setGeoError('Geolocation is not supported by your browser.');
@@ -83,20 +94,9 @@ export default function HomePage() {
     setGeoError(null);
   };
 
-  const handleChipClick = (itemId: string) => {
-    if (selectedItem?.id === itemId) {
-      setSelectedItem(null);
-    } else {
-      const match = allItems.find((i) => i.id === itemId);
-      if (match) {
-        setSelectedItem(match);
-        setSelectedSite(null);
-      }
-    }
-  };
-
   const handleResetAll = () => {
     setSelectedItem(null);
+    setSelectedCategory(null);
     setSelectedSite(null);
     handleClearLocation();
   };
@@ -109,14 +109,6 @@ export default function HomePage() {
         el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
     }, 50);
-  };
-
-  const handleToggleExpand = (site: RecyclingSite) => {
-    if (selectedSite?.id === site.id) {
-      setSelectedSite(null);
-    } else {
-      handleSelectSite(site);
-    }
   };
 
   // Determine reference coordinate for proximity sorting (user GPS or selected ZIP code centroid)
@@ -149,29 +141,48 @@ export default function HomePage() {
       };
     });
 
-    // 1. Filter by Selected Item
     if (selectedItem) {
       result = result.filter((site) => {
         const matchesCategory = site.acceptedCategories.includes(selectedItem.category);
         const matchesFacilityType = selectedItem.acceptedFacilityTypes.includes(site.facilityType);
         return matchesCategory || matchesFacilityType;
       });
+    } else if (selectedCategory) {
+      const categoryItems = allItems.filter((i) => i.category === selectedCategory);
+      const categoryFacilityTypes = new Set(
+        categoryItems.flatMap((i) => i.acceptedFacilityTypes)
+      );
+      result = result.filter(
+        (site) =>
+          site.acceptedCategories.includes(selectedCategory) ||
+          categoryFacilityTypes.has(site.facilityType)
+      );
     }
 
-    // 2. Filter by Borough
     if (selectedBorough !== 'All') {
       result = result.filter(
         (site) => site.borough.toLowerCase() === selectedBorough.toLowerCase()
       );
     }
 
-    // 3. Sort by Distance if a reference point (GPS or ZIP) is available
     if (referencePoint) {
       result.sort((a, b) => (a.distanceInMiles ?? 999) - (b.distanceInMiles ?? 999));
     }
 
     return result;
-  }, [allSites, selectedItem, selectedBorough, referencePoint]);
+  }, [allSites, allItems, selectedItem, selectedCategory, selectedBorough, referencePoint]);
+
+  const activeSelectedSite = selectedSite
+    ? filteredSites.find((s) => s.id === selectedSite.id) ?? null
+    : null;
+
+  const handleToggleExpand = (site: RecyclingSite) => {
+    if (activeSelectedSite?.id === site.id) {
+      setSelectedSite(null);
+    } else {
+      handleSelectSite(site);
+    }
+  };
 
   const dsnyCount = useMemo(
     () => filteredSites.filter((s) => s.facilityType === 'dsny_special_waste').length,
@@ -183,118 +194,89 @@ export default function HomePage() {
     [filteredSites]
   );
 
-  // If a selected site gets filtered out, reset it
-  useEffect(() => {
-    if (selectedSite && !filteredSites.some((s) => s.id === selectedSite.id)) {
-      setSelectedSite(null);
+  const isFiltered =
+    selectedBorough !== 'All' ||
+    !!selectedZip ||
+    !!userLocation ||
+    !!selectedItem ||
+    !!selectedCategory;
+
+  const handleNavigateToSection = (section: 'listings' | 'mission') => {
+    if (section === 'listings') {
+      setMobileView('list');
+      document.getElementById('finder-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
     }
-  }, [filteredSites, selectedSite]);
+    document.getElementById('mission-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // Scroll reliably to the map/finder when arriving via /?category=...#map-section or /#finder-section
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (!hash) return;
+
+    const timer = setTimeout(() => {
+      if (hash === '#map-section' || hash === '#map') {
+        setMobileView('map');
+        setTimeout(() => {
+          const target =
+            document.getElementById('map-section') || document.getElementById('finder-section');
+          target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 60);
+      } else if (hash === '#finder-section' || hash === '#results-section' || hash === '#mission-section') {
+        document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 100);
+
+    return () => clearTimeout(timer);
+  }, [initialItemParam, initialCategoryParam]);
+
+  const handleHeroSelectItem = (item: RecyclingItem | null) => {
+    setSelectedItem(item);
+    setSelectedCategory(null);
+    setSelectedSite(null);
+    if (item) {
+      setTimeout(() => {
+        document.getElementById('finder-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 50);
+    }
+  };
+
+  const activeGuideUrl = selectedItem
+    ? `/disposal-guides?category=${selectedItem.category}#${selectedItem.id}`
+    : selectedCategory
+    ? `/disposal-guides?category=${selectedCategory}`
+    : null;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {/* Top Banner / Navigation */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-40 backdrop-blur-md bg-white/95">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col lg:flex-row items-center justify-between gap-4">
-          {/* Logo & Title as Hyperlink */}
-          <a
-            href="/"
-            className="flex items-center gap-3 w-full lg:w-auto shrink-0 group focus:outline-none cursor-pointer select-none"
-            title="Refresh NYC Special Waste Finder"
-          >
-            <div className="w-10 h-10 rounded-xl bg-emerald-600 group-hover:bg-emerald-700 text-white flex items-center justify-center shadow-md shrink-0 transition-colors">
-              <Recycle className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-extrabold text-lg text-slate-900 group-hover:text-emerald-700 tracking-tight transition-colors">
-                  NYC Special Waste Finder
-                </h1>
-                <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full uppercase">
-                  NYC Open Data
-                </span>
-              </div>
-              <p className="text-xs text-slate-500">
-                Safe disposal for electronics, hazardous waste, batteries & special items
-              </p>
-            </div>
-          </a>
+      {/* Editorial Landing Hero (before listings & map) */}
+      <LandingHero
+        items={allItems}
+        selectedItem={selectedItem}
+        onSelectItem={handleHeroSelectItem}
+        selectedBorough={selectedBorough}
+        onSelectBorough={(boro) => {
+          setSelectedBorough(boro);
+          setUserLocation(null);
+        }}
+        selectedZip={selectedZip}
+        onSelectZip={(zip) => {
+          setSelectedZip(zip);
+          setUserLocation(null);
+        }}
+        onRequestLocation={handleRequestLocation}
+        isLocating={isLocating}
+        hasUserLocation={!!userLocation}
+        onClearLocation={handleClearLocation}
+        onNavigateToSection={handleNavigateToSection}
+      />
 
-          {/* Unified Search Pill Container */}
-          <div className="w-full lg:max-w-3xl bg-white border border-slate-300 rounded-2xl shadow-xs hover:border-slate-400 focus-within:ring-2 focus-within:ring-emerald-500 focus-within:border-transparent flex flex-col sm:flex-row items-stretch divide-y sm:divide-y-0 sm:divide-x divide-slate-200 transition-all">
-            <div className="flex-1 w-full min-w-0">
-              <ItemSearch
-                embedded
-                items={allItems}
-                selectedItem={selectedItem}
-                onSelectItem={(item) => {
-                  setSelectedItem(item);
-                  setSelectedSite(null);
-                }}
-              />
-            </div>
-            <div className="w-full sm:w-72 shrink-0">
-              <LocationSearch
-                embedded
-                selectedBorough={selectedBorough}
-                onSelectBorough={(boro) => {
-                  setSelectedBorough(boro);
-                  setUserLocation(null);
-                }}
-                selectedZip={selectedZip}
-                onSelectZip={(zip) => {
-                  setSelectedZip(zip);
-                  setUserLocation(null);
-                }}
-                onRequestLocation={handleRequestLocation}
-                isLocating={isLocating}
-                hasUserLocation={!!userLocation}
-                onClearLocation={handleClearLocation}
-              />
-            </div>
-          </div>
-        </div>
-      </header>
-
-      {/* Quick Item Discovery Chips */}
-      <div className="bg-white/90 border-b border-slate-200 py-2.5 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex items-center gap-2 overflow-x-auto scrollbar-none text-xs">
-          <span className="text-slate-500 font-semibold whitespace-nowrap flex items-center gap-1.5 shrink-0 mr-1">
-            <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-            Popular Items:
-          </span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {POPULAR_ITEMS.map((chip) => {
-              const isActive = selectedItem?.id === chip.id;
-              return (
-                <button
-                  key={chip.id}
-                  onClick={() => handleChipClick(chip.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full font-medium transition-all text-xs whitespace-nowrap ${
-                    isActive
-                      ? 'bg-slate-900 text-white shadow-xs ring-2 ring-slate-900/20'
-                      : 'bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200/60'
-                  }`}
-                >
-                  <span>{chip.icon}</span>
-                  <span>{chip.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* Main Content Area */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {/* Item Guidance Card when an item is selected */}
-        {selectedItem && (
-          <ItemGuidanceCard
-            item={selectedItem}
-            onClear={() => setSelectedItem(null)}
-            matchingSitesCount={filteredSites.length}
-          />
-        )}
-
+      {/* Main Content Area (Listings & Map) */}
+      <main
+        id="finder-section"
+        className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 scroll-mt-4"
+      >
         {/* Geolocation notification error if any */}
         {geoError && (
           <div className="mb-4 p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs flex items-center gap-2">
@@ -303,36 +285,59 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* Status Bar above Map / Directory */}
-        <div className="flex items-center justify-between text-xs text-slate-600 mb-4 px-1">
-          <div>
-            Showing <strong className="text-slate-900">{filteredSites.length}</strong>{' '}
-            {filteredSites.length === 1 ? 'drop-off location' : 'drop-off locations'}
-            {userLocation ? (
-              <span className="text-sky-700 font-semibold ml-1">
-                (sorted by distance to your current location)
-              </span>
-            ) : selectedZip ? (
-              <span className="text-slate-800 font-semibold ml-1">
-                (near ZIP {selectedZip}
-                {NYC_ZIP_MAP[selectedZip]?.neighborhood
-                  ? ` - ${NYC_ZIP_MAP[selectedZip].neighborhood}`
-                  : ''}
-                )
-              </span>
-            ) : selectedBorough !== 'All' ? (
-              <span className="text-slate-800 font-semibold ml-1">
-                in {selectedBorough}
-              </span>
-            ) : (
-              <span> across all 5 NYC boroughs</span>
+        {/* Status Bar above Cards & Map */}
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 mb-4 px-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              Showing <strong className="text-slate-900">{filteredSites.length}</strong>{' '}
+              {filteredSites.length === 1 ? 'drop-off location' : 'drop-off locations'}
+              {selectedItem ? (
+                <span className="text-slate-800 font-semibold ml-1">
+                  for {selectedItem.name}
+                </span>
+              ) : selectedCategory ? (
+                <span className="text-slate-800 font-semibold ml-1">
+                  for {CATEGORY_MAP[selectedCategory].shortLabel}
+                </span>
+              ) : null}
+              {userLocation ? (
+                <span className="text-sky-700 font-semibold ml-1">
+                  (sorted by distance to your current location)
+                </span>
+              ) : selectedZip ? (
+                <span className="text-slate-800 font-semibold ml-1">
+                  (near ZIP {selectedZip}
+                  {NYC_ZIP_MAP[selectedZip]?.neighborhood
+                    ? ` - ${NYC_ZIP_MAP[selectedZip].neighborhood}`
+                    : ''}
+                  )
+                </span>
+              ) : selectedBorough !== 'All' ? (
+                <span className="text-slate-800 font-semibold ml-1">
+                  in {selectedBorough}
+                </span>
+              ) : !selectedItem && !selectedCategory ? (
+                <span> across all 5 NYC boroughs</span>
+              ) : null}
+            </span>
+
+            {activeGuideUrl && (
+              <Link
+                href={activeGuideUrl}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#22c55d]/15 hover:bg-[#22c55d]/25 text-[#16a34a] font-semibold transition-colors"
+              >
+                <BookOpen className="w-3 h-3" />
+                <span>Read Disposal Guide</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
             )}
           </div>
 
-          {(selectedBorough !== 'All' || selectedZip || userLocation || selectedItem) && (
+          {isFiltered && (
             <button
+              type="button"
               onClick={handleResetAll}
-              className="flex items-center gap-1 text-emerald-700 hover:text-emerald-800 font-semibold transition-colors"
+              className="flex items-center gap-1 text-[#16a34a] hover:text-[#22c55d] font-semibold transition-colors"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset filters</span>
@@ -340,110 +345,116 @@ export default function HomePage() {
           )}
         </div>
 
-        {/* 2-Column Split: Directory List + Sticky Map */}
+        {/* 2-Column Split: Floating Rounded Site Cards + Sticky Rounded Map Card */}
         <div
           id="results-section"
           className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-16 lg:pb-0 scroll-mt-24"
         >
-          {/* Left Column: Locations Directory */}
+          {/* Left Column: Bounded Scrollable Locations Directory (matches map height) */}
           <div
-            className={`lg:col-span-5 flex-col space-y-3 order-2 lg:order-1 ${
+            className={`lg:col-span-5 flex-col gap-3 order-2 lg:order-1 h-[520px] lg:h-[min(680px,calc(100vh-48px))] ${
               mobileView === 'list' ? 'flex' : 'hidden lg:flex'
             }`}
           >
-            {/* Small facility type results summary card */}
-            <ResultsSummaryCard
-              totalCount={filteredSites.length}
-              dsnyCount={dsnyCount}
-              electronicsCount={electronicsCount}
-              selectedItem={selectedItem}
-              selectedBorough={selectedBorough}
-              selectedZip={selectedZip}
-              hasUserLocation={!!userLocation}
-            />
-
-            {filteredSites.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
-                <MapPin className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                <h3 className="font-bold text-slate-700 text-sm mb-1">
-                  No locations found
-                </h3>
-                <p className="text-xs text-slate-500 mb-4">
-                  No drop-off facilities match your current item and location filter.
-                </p>
-                <button
-                  onClick={handleResetAll}
-                  className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-semibold hover:bg-slate-800 transition-colors"
-                >
-                  Reset All Filters
-                </button>
-              </div>
-            ) : (
-              filteredSites.map((site) => (
-                <SiteCard
-                  key={site.id}
-                  site={site}
-                  isExpanded={selectedSite?.id === site.id}
-                  onToggleExpand={() => handleToggleExpand(site)}
+            {isFiltered && (
+              <div className="shrink-0">
+                <ResultsSummaryCard
+                  totalCount={filteredSites.length}
+                  dsnyCount={dsnyCount}
+                  electronicsCount={electronicsCount}
                   selectedItem={selectedItem}
-                  isHovered={hoveredSiteId === site.id}
-                  onMouseEnter={() => setHoveredSiteId(site.id)}
-                  onMouseLeave={() => setHoveredSiteId(null)}
+                  selectedBorough={selectedBorough}
+                  selectedZip={selectedZip}
+                  hasUserLocation={!!userLocation}
                 />
-              ))
+              </div>
             )}
+
+            <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1.5 pb-1">
+              {filteredSites.length === 0 ? (
+                <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center shadow-xs">
+                  <MapPin className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  <h3 className="font-bold text-slate-700 text-sm mb-1">
+                    No locations found
+                  </h3>
+                  <p className="text-xs text-slate-500 mb-4">
+                    No drop-off facilities match your current item and location filter.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleResetAll}
+                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors"
+                  >
+                    Reset all filters
+                  </button>
+                </div>
+              ) : (
+                filteredSites.map((site) => (
+                  <SiteCard
+                    key={site.id}
+                    site={site}
+                    isExpanded={activeSelectedSite?.id === site.id}
+                    onToggleExpand={() => handleToggleExpand(site)}
+                    selectedItem={selectedItem}
+                    isHovered={hoveredSiteId === site.id}
+                    onMouseEnter={() => setHoveredSiteId(site.id)}
+                    onMouseLeave={() => setHoveredSiteId(null)}
+                  />
+                ))
+              )}
+            </div>
           </div>
 
-          {/* Right Column: Sticky Interactive Map */}
+          {/* Right Column: Interactive Map Card */}
           <div
-            className={`lg:col-span-7 sticky top-24 order-1 lg:order-2 ${
-              mobileView === 'map'
-                ? 'block h-[calc(100vh-220px)] min-h-[460px]'
-                : 'hidden lg:block lg:h-[calc(100vh-140px)]'
+            id="map-section"
+            className={`lg:col-span-7 h-[520px] lg:h-[min(680px,calc(100vh-48px))] order-1 lg:order-2 relative scroll-mt-6 ${
+              mobileView === 'map' ? 'block' : 'hidden lg:block'
             }`}
           >
             <RecyclingMap
               sites={filteredSites}
-              selectedSite={selectedSite}
-              onSelectSite={(s) => handleSelectSite(s)}
+              selectedSite={activeSelectedSite}
+              onSelectSite={handleSelectSite}
               hoveredSiteId={hoveredSiteId}
               onHoverSite={setHoveredSiteId}
               userLocation={referencePoint}
             />
 
-            {/* Mobile Floating Site Preview (when a pin is tapped in Map view) */}
-            {mobileView === 'map' && selectedSite && (
-              <div className="lg:hidden absolute bottom-4 left-3 right-3 z-40 bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border border-slate-200 p-3.5 animate-in slide-in-from-bottom-2 duration-150">
-                <div className="flex items-start justify-between gap-2 mb-1">
+            {/* Mobile Pin Preview Card */}
+            {mobileView === 'map' && activeSelectedSite && (
+              <div className="lg:hidden absolute bottom-16 left-3 right-3 z-[600] bg-white rounded-2xl border border-slate-200 shadow-lg p-3.5">
+                <div className="flex items-center justify-between gap-2 mb-1">
                   <span
                     className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                      selectedSite.facilityType === 'dsny_special_waste'
+                      activeSelectedSite.facilityType === 'dsny_special_waste'
                         ? 'bg-amber-100 text-amber-800'
                         : 'bg-blue-100 text-blue-800'
                     }`}
                   >
-                    {selectedSite.facilityType === 'dsny_special_waste'
+                    {activeSelectedSite.facilityType === 'dsny_special_waste'
                       ? 'DSNY Special Waste'
                       : 'Electronics Drop-off'}
                   </span>
-                  {selectedSite.distanceInMiles !== undefined && (
-                    <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                      {selectedSite.distanceInMiles} mi
+                  {activeSelectedSite.distanceInMiles !== undefined && (
+                    <span className="text-xs font-bold text-[#16a34a] bg-[#22c55d]/10 px-2 py-0.5 rounded-full border border-[#22c55d]/30">
+                      {activeSelectedSite.distanceInMiles} mi
                     </span>
                   )}
                 </div>
                 <h4 className="font-bold text-sm text-slate-900 leading-snug truncate">
-                  {selectedSite.name}
+                  {activeSelectedSite.name}
                 </h4>
                 <p className="text-xs text-slate-500 mb-2 truncate">
-                  {selectedSite.address} ({selectedSite.borough})
+                  {activeSelectedSite.address} ({activeSelectedSite.borough})
                 </p>
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
                     onClick={() => {
                       setMobileView('list');
                       setTimeout(() => {
-                        const el = document.getElementById(`site-card-${selectedSite.id}`);
+                        const el = document.getElementById(`site-card-${activeSelectedSite.id}`);
                         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
                       }, 100);
                     }}
@@ -453,9 +464,9 @@ export default function HomePage() {
                   </button>
                   <a
                     href={getDirectionsUrl(
-                      selectedSite.coordinates.lat,
-                      selectedSite.coordinates.lng,
-                      selectedSite.address
+                      activeSelectedSite.coordinates.lat,
+                      activeSelectedSite.coordinates.lng,
+                      activeSelectedSite.address
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -471,13 +482,14 @@ export default function HomePage() {
         </div>
 
         {/* Floating Mobile View Switcher (List vs Map) */}
-        <div className="lg:hidden fixed bottom-5 left-0 right-0 z-50 flex justify-center pointer-events-none">
+        <div className="lg:hidden fixed bottom-5 left-0 right-0 z-[700] flex justify-center pointer-events-none">
           <div className="pointer-events-auto bg-slate-900/95 backdrop-blur-md text-white rounded-full p-1.5 shadow-2xl border border-slate-700/60 flex items-center gap-1">
             <button
+              type="button"
               onClick={() => setMobileView('list')}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition-all ${
                 mobileView === 'list'
-                  ? 'bg-emerald-600 text-white shadow-xs'
+                  ? 'bg-[#22c55d] text-white shadow-xs'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -485,37 +497,91 @@ export default function HomePage() {
               <span>List ({filteredSites.length})</span>
             </button>
             <button
+              type="button"
               onClick={() => setMobileView('map')}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition-all ${
                 mobileView === 'map'
-                  ? 'bg-emerald-600 text-white shadow-xs'
+                  ? 'bg-[#22c55d] text-white shadow-xs'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
-              <Map className="w-3.5 h-3.5" />
+              <MapIcon className="w-3.5 h-3.5" />
               <span>Map View</span>
             </button>
           </div>
         </div>
+
+        {/* Light Card Mission Band */}
+        <section
+          id="mission-section"
+          className="mt-12 pt-10 border-t border-slate-200 scroll-mt-24"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#22c55d] mb-1.5">
+                Our Mission
+              </p>
+              <h2 className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+                Keep hazardous &amp; electronic waste out of NYC bins
+              </h2>
+            </div>
+            <Link
+              href="/disposal-guides"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16a34a] hover:text-[#22c55d] shrink-0"
+            >
+              <span>Read all Disposal Guides</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <article className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+              <div className="text-xs font-bold text-amber-700 uppercase tracking-wider mb-1.5">
+                Prevent Sanitation Fires
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Lithium-ion batteries and flammable solvents can ignite inside collection trucks. Tape battery terminals and use dedicated drop-off sites.
+              </p>
+            </article>
+            <article className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+              <div className="text-xs font-bold text-blue-700 uppercase tracking-wider mb-1.5">
+                Recover Critical Metals
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                New York State bans electronics from curbside trash. Over 100 retail &amp; municipal partners safely recover copper, gold, and rare earths.
+              </p>
+            </article>
+            <article className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+              <div className="text-xs font-bold text-[#16a34a] uppercase tracking-wider mb-1.5">
+                Protect Local Waterways
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                A single gallon of motor oil or household paint thinner can contaminate waterways. DSNY Special Waste sites handle safe containment free for NYC residents.
+              </p>
+            </article>
+          </div>
+        </section>
       </main>
 
-      {/* Footer */}
+      {/* Light Footer */}
       <footer className="bg-white border-t border-slate-200 py-6 mt-12 text-slate-500 text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <Database className="w-4 h-4 text-emerald-600" />
+            <Database className="w-4 h-4 text-[#22c55d]" />
             <span>
-              Powered by <strong className="text-slate-700">NYC Open Data</strong> & DSNY special waste public datasets
+              Powered by <strong className="text-slate-700">NYC Open Data</strong> &amp; DSNY special waste public datasets
             </span>
           </div>
           <div className="flex items-center gap-4 text-slate-500">
-            <span>Always verify requirements before transport</span>
+            <Link href="/disposal-guides" className="text-[#16a34a] hover:text-[#22c55d] hover:underline font-medium">
+              Disposal Guides
+            </Link>
             <span>&bull;</span>
             <a
               href="https://www.nyc.gov/assets/dsny/site/services/harmful-products/special-waste-drop-offs"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-emerald-700 hover:underline font-medium"
+              className="text-[#16a34a] hover:text-[#22c55d] hover:underline font-medium"
             >
               DSNY Official Guidelines
             </a>
@@ -523,5 +589,24 @@ export default function HomePage() {
         </div>
       </footer>
     </div>
+  );
+}
+
+function HomePageWithKey() {
+  const searchParams = useSearchParams();
+  return <HomePageContent key={searchParams.toString()} />;
+}
+
+export default function HomePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500">
+          Loading NYC Special Waste Finder...
+        </div>
+      }
+    >
+      <HomePageWithKey />
+    </Suspense>
   );
 }

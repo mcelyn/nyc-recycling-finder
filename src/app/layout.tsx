@@ -1,10 +1,18 @@
 import type { Metadata } from "next";
+import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
-  title: "NYC Special Waste & Recycling Finder",
+  title: "NYC Special Waste Finder",
   description:
-    "Find drop-off stations and safe disposal guidelines for items that cannot go in NYC curbside bins: electronics, batteries, paint, nail polish, and hazardous household waste.",
+    "Safe disposal for electronics, hazardous waste, batteries & special items across NYC drop-off locations.",
 };
 
 export default function RootLayout({
@@ -13,8 +21,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+    <html lang="en" className={`h-full antialiased ${plusJakartaSans.variable}`}>
+      <body className="min-h-full flex flex-col font-sans bg-slate-50 text-slate-900">
+        {children}
+      </body>
     </html>
   );
 }

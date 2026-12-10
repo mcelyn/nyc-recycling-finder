@@ -5,77 +5,61 @@
   --foreground: #0f172a;
 }
 
+@theme inline {
+  --font-sans: var(--font-sans), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
 html,
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  cursor: default;
-}
-
-/* Universally eliminate blinking text carets and text selection on all headings, subheadings, and body text */
-*,
-*::before,
-*::after {
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-/* Transparent selection on UI text so no caret highlights appear */
-::selection {
-  background: transparent;
-}
-
-/* Re-enable text caret and clean selection strictly on interactive inputs */
-input,
-textarea,
-[contenteditable="true"] {
-  user-select: text !important;
-  -webkit-user-select: text !important;
-  cursor: text !important;
-}
-
-input::selection,
-textarea::selection {
-  background: #a7f3d0;
-  color: #064e3b;
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  scroll-behavior: smooth;
+  color-scheme: light;
 }
 
 button,
 a,
-[role="button"],
-.cursor-pointer {
+[role="button"] {
   cursor: pointer;
+  touch-action: manipulation;
 }
 
-/* Custom styling for Leaflet controls and popups */
-.leaflet-popup-content-wrapper {
-  padding: 0;
-  border-radius: 1rem;
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #22c55d;
+  outline-offset: 2px;
+}
+
+/* MapLibre GL clean light controls & popups */
+.maplibregl-map {
+  font-family: var(--font-sans), sans-serif;
+}
+
+.maplibregl-ctrl-group {
+  border-radius: 0.75rem !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.1) !important;
   overflow: hidden;
 }
 
-.leaflet-popup-content {
-  margin: 12px 14px !important;
-  line-height: 1.4;
+.maplibregl-ctrl-group button {
+  width: 34px !important;
+  height: 34px !important;
+  background-color: #ffffff !important;
 }
 
-.custom-pin {
-  background: transparent;
-  border: none;
+.maplibregl-ctrl-group button:hover {
+  background-color: #f8fafc !important;
 }
 
-.user-pin {
-  background: transparent;
-  border: none;
+.clean-map-popup .maplibregl-popup-content {
+  border-radius: 0.875rem;
+  border: 1px solid #e2e8f0;
+  padding: 0.5rem 0.75rem;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12);
 }
 
-/* Optimize map tile rendering speed and clarity */
-.leaflet-container {
-  background-color: #e2e8f0;
-}
-
-.leaflet-tile {
-  will-change: transform, opacity;
+.clean-map-popup .maplibregl-popup-tip {
+  border-top-color: #ffffff;
 }
