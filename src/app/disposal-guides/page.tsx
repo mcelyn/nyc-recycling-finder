@@ -17,7 +17,47 @@ import {
   ShieldAlert,
   ChevronLeft,
   ChevronRight,
+  FlaskConical,
+  BatteryCharging,
+  MonitorSmartphone,
+  PaintBucket,
+  Car,
+  Refrigerator,
 } from 'lucide-react';
+
+const CATEGORY_ICON_MAP: Record<
+  WasteCategory,
+  { icon: React.ComponentType<{ className?: string }>; wrapClass: string }
+> = {
+  hazardous: {
+    icon: FlaskConical,
+    wrapClass: 'bg-amber-50 border-amber-200 text-amber-700',
+  },
+  batteries: {
+    icon: BatteryCharging,
+    wrapClass: 'bg-rose-50 border-rose-200 text-rose-600',
+  },
+  electronics: {
+    icon: MonitorSmartphone,
+    wrapClass: 'bg-blue-50 border-blue-200 text-blue-600',
+  },
+  paint: {
+    icon: PaintBucket,
+    wrapClass: 'bg-[#22c55d]/12 border-[#22c55d]/30 text-[#22c55d]',
+  },
+  automotive: {
+    icon: Car,
+    wrapClass: 'bg-slate-100 border-slate-200 text-slate-700',
+  },
+  mercury_lighting: {
+    icon: Lightbulb,
+    wrapClass: 'bg-teal-50 border-teal-200 text-teal-700',
+  },
+  appliances: {
+    icon: Refrigerator,
+    wrapClass: 'bg-sky-50 border-sky-200 text-sky-700',
+  },
+};
 
 function DisposalGuidesContent() {
   const searchParams = useSearchParams();
@@ -204,6 +244,8 @@ function DisposalGuidesContent() {
                 const activeIsDsny = activeItem
                   ? activeItem.acceptedFacilityTypes.includes('dsny_special_waste')
                   : false;
+                const categoryIconConfig = CATEGORY_ICON_MAP[category.id];
+                const CategoryIcon = categoryIconConfig.icon;
 
                 return (
                   <article
@@ -219,10 +261,18 @@ function DisposalGuidesContent() {
                     <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                       <div className="flex-1 min-w-0 space-y-2.5">
                         <div>
-                          <h2 className="font-sans text-xl font-bold tracking-tight text-slate-900 leading-snug">
-                            {category.title}
-                          </h2>
-                          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-1">
+                          <div className="flex items-center gap-3">
+                            <div
+                              className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${categoryIconConfig.wrapClass}`}
+                              aria-hidden="true"
+                            >
+                              <CategoryIcon className="w-5 h-5" />
+                            </div>
+                            <h2 className="font-sans text-xl font-bold tracking-tight text-slate-900 leading-snug">
+                              {category.title}
+                            </h2>
+                          </div>
+                          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mt-2">
                             {category.tagline}
                           </p>
                         </div>
@@ -296,7 +346,7 @@ function DisposalGuidesContent() {
                               }`}
                             >
                               {activeItem.curbsideAllowed ? (
-                                <CheckCircle2 className="w-3 h-3 text-[#15803d]" />
+                                <CheckCircle2 className="w-3 h-3 text-[#22c55d]" />
                               ) : (
                                 <XCircle className="w-3 h-3 text-rose-600" />
                               )}

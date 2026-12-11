@@ -142,7 +142,7 @@ export default function LocationSearch({
     <div ref={containerRef} className={`relative w-full ${embedded ? '' : 'sm:w-64'}`}>
       <div className="relative flex items-center">
         {hasUserLocation ? (
-          <Navigation className="absolute left-3.5 w-4 h-4 text-[#15803d] fill-[#15803d] pointer-events-none" />
+          <Navigation className="absolute left-3.5 w-4 h-4 text-[#22c55d] fill-[#22c55d] pointer-events-none" />
         ) : (
           <MapPin className="absolute left-3.5 w-4 h-4 text-slate-400 pointer-events-none" />
         )}
@@ -205,11 +205,11 @@ export default function LocationSearch({
             >
               <div className="flex items-center gap-2">
                 {isLocating ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-[#15803d]" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#22c55d]" />
                 ) : (
                   <Navigation
-                    className={`w-4 h-4 text-[#15803d] ${
-                      hasUserLocation ? 'fill-[#15803d]' : ''
+                    className={`w-4 h-4 text-[#22c55d] ${
+                      hasUserLocation ? 'fill-[#22c55d]' : ''
                     }`}
                   />
                 )}
@@ -219,7 +219,7 @@ export default function LocationSearch({
                     : 'Find Locations Near Me'}
                 </span>
               </div>
-              {hasUserLocation && <Check className="w-4 h-4 text-[#15803d]" />}
+              {hasUserLocation && <Check className="w-4 h-4 text-[#22c55d]" />}
             </button>
           </div>
 
@@ -249,7 +249,7 @@ export default function LocationSearch({
                     </span>
                   </div>
                   {selectedZip === item.zip && (
-                    <Check className="w-3.5 h-3.5 text-[#15803d]" />
+                    <Check className="w-3.5 h-3.5 text-[#22c55d]" />
                   )}
                 </button>
               ))}

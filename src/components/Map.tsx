@@ -40,9 +40,13 @@ function createTeardropPinElement(
   label: string
 ): HTMLButtonElement {
   const isDsny = facilityType === 'dsny_special_waste';
-  const fill = isSelected ? '#22c55d' : isDsny ? '#f59e0b' : '#2563eb';
-  const stroke = isSelected ? '#16a34a' : isDsny ? '#b45309' : '#1d4ed8';
-  const size = isSelected ? 38 : isHovered ? 34 : 30;
+  const fill = isDsny
+    ? isSelected
+      ? '#FF864B'
+      : '#f59e0b'
+    : '#2563eb';
+  const stroke = isSelected ? '#0f172a' : isDsny ? '#b45309' : '#1d4ed8';
+  const size = isSelected ? 40 : isHovered ? 34 : 30;
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -64,7 +68,7 @@ function createTeardropPinElement(
   button.innerHTML = `
     <svg width="${size}" height="${size + 6}" viewBox="0 0 32 39" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <ellipse cx="16" cy="37" rx="${isSelected ? 6.5 : 5}" ry="1.8" fill="rgba(15, 23, 42, 0.22)"/>
-      <path d="M16 1C8.268 1 2 7.268 2 15c0 9.65 11.43 19.65 13.18 21.12a1.25 1.25 0 0 0 1.64 0C18.57 34.65 30 24.65 30 15 30 7.268 23.732 1 16 1Z" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
+      <path d="M16 1C8.268 1 2 7.268 2 15c0 9.65 11.43 19.65 13.18 21.12a1.25 1.25 0 0 0 1.64 0C18.57 34.65 30 24.65 30 15 30 7.268 23.732 1 16 1Z" fill="${fill}" stroke="${stroke}" stroke-width="${isSelected ? '2.2' : '1.5'}"/>
       <circle cx="16" cy="14.5" r="4.75" fill="#ffffff"/>
     </svg>
   `;

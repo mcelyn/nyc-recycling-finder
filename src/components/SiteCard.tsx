@@ -84,7 +84,7 @@ export default function SiteCard({
             )}
             <div className="p-1 rounded-lg text-slate-400 hover:text-slate-600 bg-slate-50">
               {isExpanded ? (
-                <ChevronUp className="w-4 h-4 text-[#15803d]" />
+                <ChevronUp className="w-4 h-4 text-[#22c55d]" />
               ) : (
                 <ChevronDown className="w-4 h-4" />
               )}
@@ -165,13 +165,13 @@ export default function SiteCard({
           {site.acceptedItemsText && site.acceptedItemsText.length > 0 && (
             <div className="bg-white p-3 rounded-xl border border-slate-200 text-xs">
               <div className="flex items-center gap-1.5 font-bold text-slate-800 mb-2">
-                <Layers className="w-3.5 h-3.5 text-[#15803d]" />
+                <Layers className="w-3.5 h-3.5 text-[#22c55d]" />
                 <span>Accepted Materials at this Location:</span>
               </div>
               <ul className="grid grid-cols-1 gap-1 pl-1">
                 {site.acceptedItemsText.map((item, idx) => (
                   <li key={idx} className="flex items-start gap-1.5 text-[11px] text-slate-600">
-                    <CheckCircle className="w-3.5 h-3.5 text-[#15803d] shrink-0 mt-0.5" />
+                    <CheckCircle className="w-3.5 h-3.5 text-[#22c55d] shrink-0 mt-0.5" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -195,7 +195,7 @@ export default function SiteCard({
               href={guideHref}
               className="flex items-center gap-1.5 py-2.5 px-3 rounded-xl border border-[#22c55d]/35 bg-[#22c55d]/12 hover:bg-[#22c55d]/22 text-[#15803d] text-xs font-semibold transition-colors"
             >
-              <BookOpen className="w-3.5 h-3.5" />
+              <BookOpen className="w-3.5 h-3.5 text-[#22c55d]" />
               <span>Disposal Guide</span>
             </Link>
 

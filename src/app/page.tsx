@@ -48,7 +48,7 @@ const MISSION_CARDS = [
     description:
       'A single gallon of motor oil or household paint thinner can contaminate waterways. DSNY Special Waste sites handle safe containment free for NYC residents.',
     icon: Droplets,
-    iconWrapClass: 'bg-[#22c55d]/12 border-[#22c55d]/30 text-[#15803d]',
+    iconWrapClass: 'bg-[#22c55d]/12 border-[#22c55d]/30 text-[#22c55d]',
   },
 ];
 
@@ -388,7 +388,7 @@ function HomePageContent() {
                 onClick={handleResetAll}
                 className="inline-flex items-center gap-1 pl-1 text-[#15803d] hover:text-[#16a34a] font-semibold transition-colors"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3.5 h-3.5 text-[#22c55d]" />
                 <span>Reset filters</span>
               </button>
             )}
@@ -611,7 +611,7 @@ function HomePageContent() {
       <footer className="bg-white border-t border-slate-200 py-6 mt-12 text-slate-500 text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <Database className="w-4 h-4 text-[#15803d]" />
+            <Database className="w-4 h-4 text-[#22c55d]" />
             <span>
               Powered by <strong className="text-slate-700">NYC Open Data</strong> &amp; DSNY special waste public datasets
             </span>
