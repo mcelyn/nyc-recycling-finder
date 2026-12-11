@@ -10,7 +10,7 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "NYC Special Waste Finder",
+  title: "Offcycle | NYC Special Waste Finder",
   description:
     "Safe disposal for electronics, hazardous waste, batteries & special items across NYC drop-off locations.",
 };

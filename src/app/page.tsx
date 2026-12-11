@@ -11,6 +11,8 @@ import { RecyclingSite, RecyclingItem, Borough, WasteCategory } from '@/types/re
 import SiteCard from '@/components/SiteCard';
 import ResultsSummaryCard from '@/components/ResultsSummaryCard';
 import LandingHero from '@/components/LandingHero';
+import ItemSearch from '@/components/ItemSearch';
+import LocationSearch from '@/components/LocationSearch';
 import { calculateDistanceInMiles, getDirectionsUrl } from '@/utils/geo';
 import { NYC_ZIP_MAP } from '@/utils/zipCodes';
 import {
@@ -21,9 +23,34 @@ import {
   List,
   Map as MapIcon,
   Navigation,
-  BookOpen,
-  ArrowRight,
+  Flame,
+  Cpu,
+  Droplets,
 } from 'lucide-react';
+
+const MISSION_CARDS = [
+  {
+    title: 'Prevent Sanitation Fires',
+    description:
+      'Lithium-ion batteries and flammable solvents can ignite inside collection trucks. Tape battery terminals and use dedicated drop-off sites.',
+    icon: Flame,
+    iconWrapClass: 'bg-amber-50 border-amber-200 text-amber-600',
+  },
+  {
+    title: 'Recover Critical Metals',
+    description:
+      'New York State bans electronics from curbside trash. Over 100 retail & municipal partners safely recover copper, gold, and rare earths.',
+    icon: Cpu,
+    iconWrapClass: 'bg-blue-50 border-blue-200 text-blue-600',
+  },
+  {
+    title: 'Protect Local Waterways',
+    description:
+      'A single gallon of motor oil or household paint thinner can contaminate waterways. DSNY Special Waste sites handle safe containment free for NYC residents.',
+    icon: Droplets,
+    iconWrapClass: 'bg-[#22c55d]/12 border-[#22c55d]/30 text-[#15803d]',
+  },
+];
 
 // Dynamic import for Leaflet map to disable SSR
 const RecyclingMap = dynamic(() => import('@/components/Map'), {
@@ -231,52 +258,75 @@ function HomePageContent() {
     return () => clearTimeout(timer);
   }, [initialItemParam, initialCategoryParam]);
 
-  const handleHeroSelectItem = (item: RecyclingItem | null) => {
-    setSelectedItem(item);
-    setSelectedCategory(null);
-    setSelectedSite(null);
-    if (item) {
-      setTimeout(() => {
-        document.getElementById('finder-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }, 50);
-    }
-  };
-
-  const activeGuideUrl = selectedItem
-    ? `/disposal-guides?category=${selectedItem.category}#${selectedItem.id}`
-    : selectedCategory
-    ? `/disposal-guides?category=${selectedCategory}`
-    : null;
-
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       {/* Editorial Landing Hero (before listings & map) */}
-      <LandingHero
-        items={allItems}
-        selectedItem={selectedItem}
-        onSelectItem={handleHeroSelectItem}
-        selectedBorough={selectedBorough}
-        onSelectBorough={(boro) => {
-          setSelectedBorough(boro);
-          setUserLocation(null);
-        }}
-        selectedZip={selectedZip}
-        onSelectZip={(zip) => {
-          setSelectedZip(zip);
-          setUserLocation(null);
-        }}
-        onRequestLocation={handleRequestLocation}
-        isLocating={isLocating}
-        hasUserLocation={!!userLocation}
-        onClearLocation={handleClearLocation}
-        onNavigateToSection={handleNavigateToSection}
-      />
+      <LandingHero onNavigateToSection={handleNavigateToSection} />
 
       {/* Main Content Area (Listings & Map) */}
       <main
         id="finder-section"
         className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 scroll-mt-4"
       >
+        {/* Inline Search & Location Controls inside Finder */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-2 sm:p-2.5 shadow-xs mb-4 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+          <div className="md:col-span-7">
+            <ItemSearch
+              items={allItems}
+              selectedItem={selectedItem}
+              onSelectItem={(item) => {
+                setSelectedItem(item);
+                setSelectedCategory(null);
+                setSelectedSite(null);
+              }}
+              embedded
+              variant="pill"
+            />
+          </div>
+          <div className="hidden md:flex md:col-span-5 md:border-l md:border-slate-200 md:pl-2.5">
+            <div className="w-full">
+              <LocationSearch
+                selectedBorough={selectedBorough}
+                onSelectBorough={(boro) => {
+                  setSelectedBorough(boro);
+                  setUserLocation(null);
+                }}
+                selectedZip={selectedZip}
+                onSelectZip={(zip) => {
+                  setSelectedZip(zip);
+                  setUserLocation(null);
+                }}
+                onRequestLocation={handleRequestLocation}
+                isLocating={isLocating}
+                hasUserLocation={!!userLocation}
+                onClearLocation={handleClearLocation}
+                embedded
+                variant="pill"
+              />
+            </div>
+          </div>
+          <div className="md:hidden">
+            <LocationSearch
+              selectedBorough={selectedBorough}
+              onSelectBorough={(boro) => {
+                setSelectedBorough(boro);
+                setUserLocation(null);
+              }}
+              selectedZip={selectedZip}
+              onSelectZip={(zip) => {
+                setSelectedZip(zip);
+                setUserLocation(null);
+              }}
+              onRequestLocation={handleRequestLocation}
+              isLocating={isLocating}
+              hasUserLocation={!!userLocation}
+              onClearLocation={handleClearLocation}
+              embedded
+              variant="pill"
+            />
+          </div>
+        </div>
+
         {/* Geolocation notification error if any */}
         {geoError && (
           <div className="mb-4 p-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs flex items-center gap-2">
@@ -285,9 +335,9 @@ function HomePageContent() {
           </div>
         )}
 
-        {/* Status Bar above Cards & Map */}
+        {/* Status Bar & Inline Pin Key above Cards & Map */}
         <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 mb-4 px-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
             <span>
               Showing <strong className="text-slate-900">{filteredSites.length}</strong>{' '}
               {filteredSites.length === 1 ? 'drop-off location' : 'drop-off locations'}
@@ -301,7 +351,7 @@ function HomePageContent() {
                 </span>
               ) : null}
               {userLocation ? (
-                <span className="text-sky-700 font-semibold ml-1">
+                <span className="text-[#15803d] font-semibold ml-1">
                   (sorted by distance to your current location)
                 </span>
               ) : selectedZip ? (
@@ -320,29 +370,29 @@ function HomePageContent() {
                 <span> across all 5 NYC boroughs</span>
               ) : null}
             </span>
-
-            {activeGuideUrl && (
-              <Link
-                href={activeGuideUrl}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#22c55d]/15 hover:bg-[#22c55d]/25 text-[#16a34a] font-semibold transition-colors"
-              >
-                <BookOpen className="w-3 h-3" />
-                <span>Read Disposal Guide</span>
-                <ArrowRight className="w-3 h-3" />
-              </Link>
-            )}
           </div>
 
-          {isFiltered && (
-            <button
-              type="button"
-              onClick={handleResetAll}
-              className="flex items-center gap-1 text-[#16a34a] hover:text-[#22c55d] font-semibold transition-colors"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset filters</span>
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-medium text-slate-700">
+              <span className="w-2 h-2 rounded-full bg-[#f59e0b] shrink-0" aria-hidden="true" />
+              <span>{dsnyCount} DSNY Special Waste</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-medium text-slate-700">
+              <span className="w-2 h-2 rounded-full bg-[#2563eb] shrink-0" aria-hidden="true" />
+              <span>{electronicsCount} Electronics &amp; Battery</span>
+            </span>
+
+            {isFiltered && (
+              <button
+                type="button"
+                onClick={handleResetAll}
+                className="inline-flex items-center gap-1 pl-1 text-[#15803d] hover:text-[#16a34a] font-semibold transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset filters</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* 2-Column Split: Floating Rounded Site Cards + Sticky Rounded Map Card */}
@@ -489,7 +539,7 @@ function HomePageContent() {
               onClick={() => setMobileView('list')}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition-all ${
                 mobileView === 'list'
-                  ? 'bg-[#22c55d] text-white shadow-xs'
+                  ? 'bg-[#22c55d] text-slate-900 shadow-xs'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -501,7 +551,7 @@ function HomePageContent() {
               onClick={() => setMobileView('map')}
               className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold transition-all ${
                 mobileView === 'map'
-                  ? 'bg-[#22c55d] text-white shadow-xs'
+                  ? 'bg-[#22c55d] text-slate-900 shadow-xs'
                   : 'text-slate-300 hover:text-white'
               }`}
             >
@@ -514,51 +564,45 @@ function HomePageContent() {
         {/* Light Card Mission Band */}
         <section
           id="mission-section"
-          className="mt-12 pt-10 border-t border-slate-200 scroll-mt-24"
+          className="mt-14 pt-12 border-t border-slate-200 scroll-mt-24"
         >
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#22c55d] mb-1.5">
+          <div className="mb-7">
+            <div className="inline-flex items-center gap-2.5 mb-2">
+              <span className="w-8 h-1 rounded-full bg-[#22c55d]" aria-hidden="true" />
+              <p className="text-sm sm:text-base font-extrabold uppercase tracking-[0.14em] text-[#15803d]">
                 Our Mission
               </p>
-              <h2 className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                Keep hazardous &amp; electronic waste out of NYC bins
-              </h2>
             </div>
-            <Link
-              href="/disposal-guides"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16a34a] hover:text-[#22c55d] shrink-0"
-            >
-              <span>Read all Disposal Guides</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            <h2 className="font-sans text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900">
+              Keep hazardous &amp; electronic waste out of NYC bins
+            </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <article className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
-              <div className="text-xs font-bold text-amber-700 uppercase tracking-wider mb-1.5">
-                Prevent Sanitation Fires
-              </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Lithium-ion batteries and flammable solvents can ignite inside collection trucks. Tape battery terminals and use dedicated drop-off sites.
-              </p>
-            </article>
-            <article className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
-              <div className="text-xs font-bold text-blue-700 uppercase tracking-wider mb-1.5">
-                Recover Critical Metals
-              </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                New York State bans electronics from curbside trash. Over 100 retail &amp; municipal partners safely recover copper, gold, and rare earths.
-              </p>
-            </article>
-            <article className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
-              <div className="text-xs font-bold text-[#16a34a] uppercase tracking-wider mb-1.5">
-                Protect Local Waterways
-              </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                A single gallon of motor oil or household paint thinner can contaminate waterways. DSNY Special Waste sites handle safe containment free for NYC residents.
-              </p>
-            </article>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {MISSION_CARDS.map((card) => {
+              const Icon = card.icon;
+              return (
+                <article
+                  key={card.title}
+                  className="bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs"
+                >
+                  <div className="flex items-center gap-3 mb-3">
+                    <div
+                      className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${card.iconWrapClass}`}
+                      aria-hidden="true"
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+                    <h3 className="font-sans text-lg sm:text-xl font-bold tracking-tight text-slate-900 leading-snug">
+                      {card.title}
+                    </h3>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {card.description}
+                  </p>
+                </article>
+              );
+            })}
           </div>
         </section>
       </main>
@@ -567,13 +611,13 @@ function HomePageContent() {
       <footer className="bg-white border-t border-slate-200 py-6 mt-12 text-slate-500 text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <Database className="w-4 h-4 text-[#22c55d]" />
+            <Database className="w-4 h-4 text-[#15803d]" />
             <span>
               Powered by <strong className="text-slate-700">NYC Open Data</strong> &amp; DSNY special waste public datasets
             </span>
           </div>
           <div className="flex items-center gap-4 text-slate-500">
-            <Link href="/disposal-guides" className="text-[#16a34a] hover:text-[#22c55d] hover:underline font-medium">
+            <Link href="/disposal-guides" className="text-[#15803d] hover:text-[#16a34a] hover:underline font-medium">
               Disposal Guides
             </Link>
             <span>&bull;</span>
@@ -581,7 +625,7 @@ function HomePageContent() {
               href="https://www.nyc.gov/assets/dsny/site/services/harmful-products/special-waste-drop-offs"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#16a34a] hover:text-[#22c55d] hover:underline font-medium"
+              className="text-[#15803d] hover:text-[#16a34a] hover:underline font-medium"
             >
               DSNY Official Guidelines
             </a>
@@ -602,7 +646,7 @@ export default function HomePage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500">
-          Loading NYC Special Waste Finder...
+          Loading Offcycle...
         </div>
       }
     >

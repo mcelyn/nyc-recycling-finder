@@ -40,21 +40,24 @@ export default function LocationSearch({
   variant = 'card',
 }: LocationSearchProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [inputValue, setInputValue] = useState('');
+  const [draftInput, setDraftInput] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  const derivedInput = useMemo(() => {
     if (hasUserLocation) {
-      setInputValue('Current Location (GPS)');
-    } else if (selectedZip) {
-      const info = NYC_ZIP_MAP[selectedZip];
-      setInputValue(info ? `${selectedZip} (${info.neighborhood || info.borough})` : selectedZip);
-    } else if (selectedBorough !== 'All') {
-      setInputValue(selectedBorough);
-    } else {
-      setInputValue('');
+      return 'Current Location (GPS)';
     }
+    if (selectedZip) {
+      const info = NYC_ZIP_MAP[selectedZip];
+      return info ? `${selectedZip} (${info.neighborhood || info.borough})` : selectedZip;
+    }
+    if (selectedBorough !== 'All') {
+      return selectedBorough;
+    }
+    return '';
   }, [hasUserLocation, selectedZip, selectedBorough]);
+
+  const inputValue = draftInput !== null ? draftInput : derivedInput;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -63,11 +66,13 @@ export default function LocationSearch({
         !containerRef.current.contains(event.target as Node)
       ) {
         setIsOpen(false);
+        setDraftInput(null);
       }
     }
     function handleEscape(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setIsOpen(false);
+        setDraftInput(null);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -87,12 +92,14 @@ export default function LocationSearch({
   }, [inputValue]);
 
   const handleSelectBorough = (boro: Borough | 'All') => {
+    setDraftInput(null);
     onSelectZip(null);
     onSelectBorough(boro);
     setIsOpen(false);
   };
 
   const handleSelectZipItem = (zip: string) => {
+    setDraftInput(null);
     onSelectZip(zip);
     const boro = getBoroughFromZip(zip);
     if (boro) {
@@ -102,12 +109,13 @@ export default function LocationSearch({
   };
 
   const handleNearMeClick = () => {
+    setDraftInput(null);
     onRequestLocation();
     setIsOpen(false);
   };
 
   const handleClear = () => {
-    setInputValue('');
+    setDraftInput(null);
     onClearLocation();
     setIsOpen(false);
   };
@@ -134,7 +142,7 @@ export default function LocationSearch({
     <div ref={containerRef} className={`relative w-full ${embedded ? '' : 'sm:w-64'}`}>
       <div className="relative flex items-center">
         {hasUserLocation ? (
-          <Navigation className="absolute left-3.5 w-4 h-4 text-sky-600 fill-sky-600 pointer-events-none" />
+          <Navigation className="absolute left-3.5 w-4 h-4 text-[#15803d] fill-[#15803d] pointer-events-none" />
         ) : (
           <MapPin className="absolute left-3.5 w-4 h-4 text-slate-400 pointer-events-none" />
         )}
@@ -143,7 +151,7 @@ export default function LocationSearch({
           type="text"
           value={inputValue}
           onChange={(e) => {
-            setInputValue(e.target.value);
+            setDraftInput(e.target.value);
             setIsOpen(true);
           }}
           onFocus={() => setIsOpen(true)}
@@ -191,17 +199,17 @@ export default function LocationSearch({
               disabled={isLocating}
               className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left text-xs font-semibold transition-colors ${
                 hasUserLocation
-                  ? 'bg-sky-100/70 text-sky-800 border border-sky-200'
-                  : 'bg-white hover:bg-sky-50 text-slate-700 border border-slate-200'
+                  ? 'bg-[#22c55d]/15 text-[#15803d] border border-[#22c55d]/40'
+                  : 'bg-white hover:bg-[#22c55d]/10 text-slate-700 border border-slate-200'
               }`}
             >
               <div className="flex items-center gap-2">
                 {isLocating ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-sky-600" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#15803d]" />
                 ) : (
                   <Navigation
-                    className={`w-4 h-4 text-sky-600 ${
-                      hasUserLocation ? 'fill-sky-600' : ''
+                    className={`w-4 h-4 text-[#15803d] ${
+                      hasUserLocation ? 'fill-[#15803d]' : ''
                     }`}
                   />
                 )}
@@ -211,7 +219,7 @@ export default function LocationSearch({
                     : 'Find Locations Near Me'}
                 </span>
               </div>
-              {hasUserLocation && <Check className="w-4 h-4 text-sky-600" />}
+              {hasUserLocation && <Check className="w-4 h-4 text-[#15803d]" />}
             </button>
           </div>
 
@@ -228,7 +236,7 @@ export default function LocationSearch({
                   onClick={() => handleSelectZipItem(item.zip)}
                   className={`w-full flex items-center justify-between p-2 rounded-lg text-left text-xs transition-colors hover:bg-[#22c55d]/10 ${
                     selectedZip === item.zip
-                      ? 'bg-[#22c55d]/15 font-bold text-[#16a34a]'
+                      ? 'bg-[#22c55d]/15 font-bold text-[#15803d]'
                       : 'text-slate-700'
                   }`}
                 >
@@ -241,7 +249,7 @@ export default function LocationSearch({
                     </span>
                   </div>
                   {selectedZip === item.zip && (
-                    <Check className="w-3.5 h-3.5 text-[#22c55d]" />
+                    <Check className="w-3.5 h-3.5 text-[#15803d]" />
                   )}
                 </button>
               ))}

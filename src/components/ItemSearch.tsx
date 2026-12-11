@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import Fuse from 'fuse.js';
 import { RecyclingItem } from '@/types/recycling';
-import { Search, X, Sparkles, ChevronRight } from 'lucide-react';
+import { Search, X, ChevronRight } from 'lucide-react';
 
 interface ItemSearchProps {
   items: RecyclingItem[];
@@ -20,13 +20,11 @@ export default function ItemSearch({
   embedded = false,
   variant = 'card',
 }: ItemSearchProps) {
-  const [query, setQuery] = useState('');
+  const [draftQuery, setDraftQuery] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    setQuery(selectedItem ? selectedItem.name : '');
-  }, [selectedItem]);
+  const query = draftQuery !== null ? draftQuery : selectedItem ? selectedItem.name : '';
 
   const fuse = useMemo(() => {
     return new Fuse(items, {
@@ -50,11 +48,13 @@ export default function ItemSearch({
         !containerRef.current.contains(event.target as Node)
       ) {
         setIsOpen(false);
+        setDraftQuery(null);
       }
     }
     function handleEscape(event: KeyboardEvent) {
       if (event.key === 'Escape') {
         setIsOpen(false);
+        setDraftQuery(null);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -67,12 +67,12 @@ export default function ItemSearch({
 
   const handleSelect = (item: RecyclingItem) => {
     onSelectItem(item);
-    setQuery(item.name);
+    setDraftQuery(null);
     setIsOpen(false);
   };
 
   const handleClear = () => {
-    setQuery('');
+    setDraftQuery(null);
     onSelectItem(null);
   };
 
@@ -84,12 +84,12 @@ export default function ItemSearch({
           type="text"
           value={query}
           onChange={(e) => {
-            setQuery(e.target.value);
+            setDraftQuery(e.target.value);
             setIsOpen(true);
           }}
           onFocus={() => setIsOpen(true)}
           aria-label="Search everyday items for disposal rules"
-          placeholder="Search everyday items (e.g., nail polish, battery, laptop, paint)..."
+          placeholder="Search item (nail polish, battery, TV)..."
           className={`w-full pl-10 pr-9 text-slate-800 placeholder-slate-400 text-sm focus:outline-none transition-all ${
             embedded
               ? 'bg-transparent py-3'
@@ -112,17 +112,11 @@ export default function ItemSearch({
 
       {isOpen && (
         <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden z-50">
-          <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>
-              {query.trim()
-                ? `Results for "${query}"`
-                : 'Commonly Searched Household Items'}
-            </span>
-            <span className="flex items-center gap-1 text-[#16a34a] font-semibold">
-              <Sparkles className="w-3.5 h-3.5" />
-              Everyday Language
-            </span>
-          </div>
+          {query.trim() && (
+            <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-100 text-xs text-slate-500 font-medium">
+              <span>Results for &quot;{query}&quot;</span>
+            </div>
+          )}
 
           <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
             {searchResults.length > 0 ? (
